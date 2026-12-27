@@ -3,6 +3,10 @@
   "name": "spawnix",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
+  "routes": [
+    { "pattern": "spawnix.io", "custom_domain": true },
+    { "pattern": "www.spawnix.io", "custom_domain": true }
+  ],
   "workers_dev": true,
   "assets": {
     "directory": "./dist",
