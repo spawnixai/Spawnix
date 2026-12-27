@@ -487,15 +487,20 @@ This builds the site, serves it on `http://localhost:4173` and builds again when
 | `npm run dev` | Local server that follows your changes |
 | `npm run build` | Writes the static site to `dist/` |
 | `npm run check` | Builds, then checks every internal link, asset and anchor |
-| `npm run media` | Renders the animations of this README |
+| `npm run preview` | The site and the form server together, as they run on Cloudflare. Needs `npm install` |
+| `npm test` | Starts the form server locally and tests it. Needs `npm install` |
+| `npm run deploy` | Builds and deploys to Cloudflare |
+| `npm run media` | Renders the animations of this README, the link picture and the icons |
 
 | Variable | Used for |
 | --- | --- |
 | `BASE_PATH` | Serve from a sub-folder, for example `/spawnix` |
-| `SITE_URL` | Absolute address in `sitemap.xml` and `llms.txt` |
-| `FORM_URL` | Endpoint that receives the forms as JSON. Without it, the forms say that nothing was sent |
+| `SITE_URL` | Public address for the sitemap, canonical links and link pictures. Replaces the one in `site.config.json` |
+| `FORM_URL` | Endpoint that receives the forms as JSON. The default is `/api/forms`, served by the Worker |
 
-**Deploy.** `dist/` is a folder of static files and works on any static host. Set the build command to `npm run build` and the output folder to `dist`.
+**Deploy.** The site runs as a Cloudflare Worker with static files. Connect this repository to a Worker named `spawnix`, with `npm run build` as the build command and `npx wrangler deploy` as the deploy command. Every push to `main` then goes online.
+
+**Forms.** Messages from the forms are stored in the Worker's own database and can be read at `/inbox`. Add a secret named `INBOX_PASSWORD` to the Worker to open that page. The browser asks for a user name too, and any name works. The inbox can be saved as a CSV file.
 
 ```text
 src/
@@ -511,6 +516,11 @@ scripts/
   serve.mjs          local server
   check.mjs          link and asset check
   media/             3D scenes of this README
+worker/
+  index.js           receives the forms and shows the inbox
+  index.test.mjs     tests for it
+site.config.json     public address of the site
+wrangler.jsonc       Cloudflare settings
 docs/media/          rendered animations and screenshots
 ```
 

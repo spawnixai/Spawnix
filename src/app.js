@@ -40,7 +40,7 @@ window.FA = (() => {
       const m = $(".msg", f.parentNode) || $(".msg", f), url = document.body.dataset.form;
       if (!url) { m.textContent = "This form is not connected yet, so nothing was sent."; return; }
       m.textContent = "Sending…";
-      try { const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ form: f.dataset.form, ...Object.fromEntries(new FormData(f)) }) }); if (!r.ok) throw 0; f.reset(); m.textContent = "Received. We will reply by email."; }
+      try { const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ form: f.dataset.form, ...Object.fromEntries(new FormData(f)) }) }); const a = await r.json().catch(() => ({})); if (!r.ok) { m.textContent = a.message || "That did not go through. Please try again."; return; } f.reset(); m.textContent = a.message || "Received. We will reply by email."; }
       catch { m.textContent = "That did not go through. Please try again."; }
     });
   }

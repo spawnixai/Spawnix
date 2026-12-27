@@ -11,10 +11,11 @@ let links = 0;
 
 for (const [file, text] of html) {
   if (!/<title>[^<]+<\/title>/.test(text)) problems.add(`${file}: no title`);
+  if (!/<meta name="description" content="[^"]{25,}/.test(text)) problems.add(`${file}: no description`);
   for (const [, url] of text.matchAll(/(?:href|src)="([^"]+)"/g)) {
     if (/^(https?:|mailto:|data:)/.test(url)) continue;
     links++;
-    const [path, hash] = url.split("#");
+    const [path, hash] = url.replace(/\?[^#]*/, "").split("#");
     if (path && !path.startsWith(base + "/")) { problems.add(`${url}: outside the base path`); continue; }
     const p = path.slice(base.length), target = !path ? file : join(dist, extname(p) ? p : join(p, "index.html"));
     if (!await stat(target).catch(() => null)) problems.add(`${url}: missing`);

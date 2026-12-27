@@ -3,17 +3,26 @@
   "version": "1.0.0",
   "private": true,
   "description": "Website and documentation of Spawnix, isolated sandboxes for AI agents.",
-  "repository": { "type": "git", "url": "git+https://github.com/spawnixai/Spawnix.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/spawnixai/Spawnix.git"
+  },
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/serve.mjs --watch",
     "start": "node scripts/serve.mjs",
     "check": "node scripts/build.mjs && node scripts/check.mjs",
-    "media": "node scripts/media/render.mjs && node scripts/media/site.mjs"
+    "preview": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "test": "npm run build && node --test worker/index.test.mjs",
+    "media": "node scripts/media/render.mjs && node scripts/media/site.mjs && node scripts/media/icons.mjs"
   },
   "devDependencies": {
-    "three": "0.180.0"
+    "three": "0.180.0",
+    "wrangler": "^4.177.0"
   }
 }
