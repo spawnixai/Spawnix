@@ -57,7 +57,9 @@ window.FA = (() => {
       label(s.state === "on" ? s.address.slice(0, 6) + "…" + s.address.slice(-4) : s.state === "busy" ? "Loading…" : "Connect wallet");
       if (s.state === "on") $(".wa", box).textContent = s.address; else if (box.open) box.close();
     };
-    const load = () => mod ??= import(src).then(async m => { await m.start({ appId, onChange: change }); return m; });
+    // A dropped connection is common on a phone. Some browsers remember a failed address, so each try uses its own.
+    const fetchCode = (n = 0) => import(n ? `${src}?try=${n}` : src).catch(e => n < 3 ? new Promise(r => setTimeout(r, 600 * (n + 1))).then(() => fetchCode(n + 1)) : Promise.reject(e));
+    const load = () => mod ??= fetchCode().then(async m => { await m.start({ appId, onChange: change }); return m; });
     const fail = () => { mod = null; change({ state: "off" }); label("Try again"); say.textContent = "The wallet service could not be loaded."; };
     btns.forEach(b => { b.onclick = async () => {
       if (now.state === "on") { box.showModal(); return; }
