@@ -45,6 +45,33 @@ window.FA = (() => {
     });
   }
 
+  // The wallet code is large, so it is loaded only when somebody asks for it.
+  function wallet() {
+    const { privy: appId, wallet: src } = document.body.dataset, btns = $$("button[data-wallet]"), box = $("#wallet"), say = $("#wa-s");
+    if (!appId || !src) { btns.forEach(b => { b.hidden = true; }); return; }
+    let now = { state: "off" }, mod;
+    const label = t => btns.forEach(b => { b.textContent = t; });
+    const change = s => {
+      if (s.state === "on" && now.state !== "on") say.textContent = "Wallet connected";
+      now = s; btns.forEach(b => b.classList.toggle("on", s.state === "on"));
+      label(s.state === "on" ? s.address.slice(0, 6) + "…" + s.address.slice(-4) : s.state === "busy" ? "Loading…" : "Connect wallet");
+      if (s.state === "on") $(".wa", box).textContent = s.address; else if (box.open) box.close();
+    };
+    const load = () => mod ??= import(src).then(async m => { await m.start({ appId, onChange: change }); return m; });
+    const fail = () => { mod = null; change({ state: "off" }); label("Try again"); say.textContent = "The wallet service could not be loaded."; };
+    btns.forEach(b => { b.onclick = async () => {
+      if (now.state === "on") { box.showModal(); return; }
+      if (!mod) label("Loading…");
+      try { (await load()).connect(); } catch { fail(); }
+    }; });
+    $(".x", box).onclick = () => box.close();
+    box.onclick = e => { if (e.target === box) box.close(); };
+    $("[data-wallet-copy]").onclick = e => { const b = e.target, note = t => { b.textContent = t; setTimeout(() => { b.textContent = "Copy address"; }, 1600); }; navigator.clipboard.writeText(now.address).then(() => note("Copied"), () => note("Select and copy")); };
+    $("[data-wallet-off]").onclick = async () => (await mod).disconnect();
+    let before = false; try { before = localStorage.getItem("spawnix-wallet") === "1"; } catch { /* storage is off */ }
+    if (before) { label("Loading…"); load().catch(fail); }
+  }
+
   function header() {
     const hd = $(".hd"), cta = $("#herocta"); if (!hd) return;
     const s = () => { hd.classList.toggle("on", scrollY > 12); hd.classList.toggle("quiet", cta ? cta.getBoundingClientRect().bottom > 80 : scrollY < 12); };
@@ -289,9 +316,10 @@ float r=length(q*vec2(1.,1.15)),a=l*.32*f;a+=exp(-r*r/70.)*.2*G;for(int i=0;i<3;
 
   const parts = { spawn3d, console: console_, demo, race, stack, events, agents, forks, cube, pricing, faq, diamond, bridge, filter };
   return {
-    chrome, stop() { off.forEach(f => f()); off = []; },
+    chrome, wallet, stop() { off.forEach(f => f()); off = []; },
     init() { header(); $$("[data-js]").forEach(e => { try { parts[e.dataset.js](e); } catch (x) { console.error(e.dataset.js, x); } }); $$(".pn").forEach(p => seen(p, () => p.classList.add("in"))); if (location.hash === "#request-access") $("#access")?.showModal(); },
   };
 })();
 FA.chrome();
+FA.wallet();
 FA.init();

@@ -3,6 +3,7 @@
 //   SITE_URL=https://...   public address, instead of the one in site.config.json
 //   FORM_URL=https://...   endpoint that receives the forms as JSON, instead of /api/forms
 import { createHash } from "node:crypto";
+import { build as bundle } from "esbuild";
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -33,7 +34,8 @@ export async function listPages() {
 
 export async function build({ base = process.env.BASE_PATH || "", site = process.env.SITE_URL, form = process.env.FORM_URL } = {}) {
   base = base.replace(/\/$/, "");
-  site = (site ?? JSON.parse(await readFile(join(root, "site.config.json"), "utf8")).url).replace(/\/$/, "");
+  const config = JSON.parse(await readFile(join(root, "site.config.json"), "utf8"));
+  site = (site ?? config.url).replace(/\/$/, "");
   form ??= base + "/api/forms";
   const at = route => site + base + route;
   const partials = await readFile(join(src, "partials.html"), "utf8");
@@ -46,6 +48,13 @@ export async function build({ base = process.env.BASE_PATH || "", site = process
   await cp(join(src, "fonts"), join(dist, "fonts"), { recursive: true });
   await writeFile(join(dist, "styles.css"), (await readFile(join(src, "styles.css"), "utf8")).replaceAll("url(/", `url(${base}/`));
   await writeFile(join(dist, "app.js"), await readFile(join(src, "app.js"), "utf8") + "\n" + await readFile(join(src, "background.js"), "utf8"));
+
+  let wallet = "";
+  if (config.privyAppId) {
+    const { metafile } = await bundle({ entryPoints: [join(src, "wallet.js")], outdir: join(dist, "wallet"), entryNames: "[name]-[hash]", chunkNames: "[hash]", bundle: true, splitting: true, format: "esm", platform: "browser", target: "es2022", minify: true, legalComments: "none", metafile: true, logLevel: "error", define: { "process.env.NODE_ENV": '"production"' } });
+    const entry = Object.keys(metafile.outputs).find(f => metafile.outputs[f].entryPoint?.endsWith("src/wallet.js"));
+    wallet = ` data-privy="${esc(config.privyAppId)}" data-wallet="${base}/wallet/${entry.split("/").pop()}"`;
+  }
 
   const hash = async f => createHash("sha256").update(await readFile(join(dist, f))).digest("hex").slice(0, 10);
   const css = await hash("styles.css"), js = await hash("app.js");
@@ -78,7 +87,7 @@ ${open ? "" : '<meta name="robots" content="noindex">\n'}${site && open ? `<link
 <link rel="preload" href="/fonts/host.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css?v=${css}">
 </head>
-<body data-form="${esc(form)}"${meta.bare ? ' class="bare"' : ""}>
+<body data-form="${esc(form)}"${wallet}${meta.bare ? ' class="bare"' : ""}>
 ${body}
 <script src="/app.js?v=${js}" defer></script>
 </body>

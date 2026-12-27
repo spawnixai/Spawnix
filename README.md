@@ -477,18 +477,19 @@ The site is plain HTML, CSS and JavaScript with no framework. The build needs on
 | <img src="docs/media/site-product.png" alt="Product page with the six steps"> | <img src="docs/media/site-console.png" alt="Console preview with sample data"> |
 
 ```bash
+npm install
 npm run dev
 ```
 
-This builds the site, serves it on `http://localhost:4173` and builds again when a file in `src/` changes. You do not need `npm install` for the site.
+This builds the site, serves it on `http://localhost:4173` and builds again when a file in `src/` changes.
 
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Local server that follows your changes |
 | `npm run build` | Writes the static site to `dist/` |
 | `npm run check` | Builds, then checks every internal link, asset and anchor |
-| `npm run preview` | The site and the form server together, as they run on Cloudflare. Needs `npm install` |
-| `npm test` | Starts the form server locally and tests it. Needs `npm install` |
+| `npm run preview` | The site and the form server together, as they run on Cloudflare. |
+| `npm test` | Starts the form server locally and tests it |
 | `npm run deploy` | Builds and deploys to Cloudflare |
 | `npm run media` | Renders the animations of this README, the link picture and the icons |
 
@@ -502,12 +503,15 @@ This builds the site, serves it on `http://localhost:4173` and builds again when
 
 **Forms.** Messages from the forms are stored in the Worker's own database and can be read at `/inbox`. Add a secret named `INBOX_PASSWORD` to the Worker to open that page. The browser asks for a user name too, and any name works. The inbox can be saved as a CSV file.
 
+**Wallets.** The Connect wallet button uses [Privy](https://privy.io). Its public app ID is `privyAppId` in `site.config.json`; leave it empty to build the site without the button. The wallet code is loaded when a visitor presses the button.
+
 ```text
 src/
   partials.html      header, menus, footer and the access dialog
   pages/             one file for each of the 69 pages, the path is the URL
   styles.css         all styles
   app.js             page behaviour: WebGL beetle, diamond, cube, calculator, console
+  wallet.js          connect wallet, with Privy
   background.js      the grid with walking beetles behind every page
   fonts/             Host Grotesk, Geist, Martian Mono, Doto
   public/            files copied as they are
@@ -519,7 +523,7 @@ scripts/
 worker/
   index.js           receives the forms and shows the inbox
   index.test.mjs     tests for it
-site.config.json     public address of the site
+site.config.json     public address and Privy app ID
 wrangler.jsonc       Cloudflare settings
 docs/media/          rendered animations and screenshots
 ```
