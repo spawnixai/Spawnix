@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset="utf-8"><style>
+@font-face{font-family:Host;src:url(/src/fonts/host.woff2);font-weight:300 800}
+@font-face{font-family:Martian;src:url(/src/fonts/martian.woff2);font-weight:100 800}
+@font-face{font-family:Doto;src:url(/src/fonts/doto.woff2);font-weight:100 900}
+*{margin:0;box-sizing:border-box}body{background:#000;color:#fff;overflow:hidden;position:relative;font:400 17px/1.4 Host}
+canvas{display:block}.l{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;text-align:center;font:400 15px/1.45 Martian;color:#adadad}
+.l b,.t b{color:#fff;font-weight:500}.l.r{transform:translate(0,-50%);text-align:left}.l i,.t i{font-style:normal;color:#39ff14}
+.t{position:absolute;font:400 15px/1.5 Martian;color:#adadad}.h{font:500 30px/1.15 Host;letter-spacing:-.02em;color:#fff}.wm{font:900 128px/.9 Doto;letter-spacing:-.03em;color:#fff}
+.w{color:#d9a441!important}.dim{color:#7a7a7a}
+</style><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+const s=await import("./scenes/"+location.search.slice(1)+".js");
+await Promise.all(["500 20px Host","400 20px Host","400 15px Martian","500 15px Martian","900 100px Doto"].map(f=>document.fonts.load(f)));
+window.meta=s.meta;window.at=s.default();at(0);window.ready=1;
+</script>
