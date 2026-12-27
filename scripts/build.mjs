@@ -61,7 +61,7 @@ export async function build({ base = process.env.BASE_PATH || "", site = process
 
   for (const { route, meta, html } of pages) {
     const about = describe(meta, html), open = !hidden.has(route);
-    let body = partials.replace("{{content}}", () => html);
+    let body = partials.replace("{{content}}", () => html.replace('</details><h1>', '</details><p class="beta">In development. The docs describe the private beta, which is not open yet.</p><h1>'));
     if (meta.nav === "sol") body = body.replace('data-menu="m-sol"', 'data-menu="m-sol" data-cur');
     if (meta.nav === "res") body = body.replace('data-menu="m-res"', 'data-menu="m-res" data-cur');
     if (meta.nav) body = body.replace(`data-nav="${meta.nav}"`, `data-nav="${meta.nav}" data-cur`);
@@ -100,7 +100,7 @@ ${body}
 
   const open = pages.filter(p => !hidden.has(p.route));
   await writeFile(join(dist, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${open.map(p => `  <url><loc>${at(p.route)}</loc></url>`).join("\n")}\n</urlset>\n`);
-  await writeFile(join(dist, "llms.txt"), `# Spawnix\n\n> Isolated sandboxes for AI agents. In development: the documentation describes the interface of the private beta, and speed figures are launch targets.\n\n${open.map(p => `- [${p.meta.title}](${at(p.route)})`).join("\n")}\n`);
+  await writeFile(join(dist, "llms.txt"), `# Spawnix\n\n> Isolated sandboxes for AI agents. In development: the documentation describes the interface of the private beta, and no speed has been measured yet.\n\n${open.map(p => `- [${p.meta.title}](${at(p.route)})`).join("\n")}\n`);
   await writeFile(join(dist, "robots.txt"), `User-agent: *\nDisallow: /api/\nDisallow: /inbox\n${site ? `\nSitemap: ${at("/sitemap.xml")}\n` : ""}`);
   return { pages: pages.length, dist: relative(process.cwd(), dist) || "." };
 }

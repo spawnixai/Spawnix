@@ -1,7 +1,7 @@
 // Six promises, one for each face of the box. The box turns, the sandbox inside stays where it is.
 import { stage, beetle, floor, wire, THREE, seg, ease, G, W, TAU } from "../kit.js";
 export const meta = { seconds: 9, h: 560 };
-const F = [["Closed to everyone", "No sandbox can see, reach or<br>address another."], ["Attacked by us first", "We try to break out before<br>anyone else does."], ["Network on your terms", "Open, off, or a list of<br>domains you name."], ["Keys kept outside", "A bound secret never<br>enters the sandbox."], ["Clean snapshots", "Secrets stay out of the<br>snapshots you build."], ["Code that stays yours", "Encrypted at rest and never<br>used for training."]];
+const F = [["Closed to everyone", "No sandbox can see, reach or<br>address another."], ["Tested before it opens", "Escape tests come before<br>the first user."], ["Network on your terms", "Open, off, or a list of<br>domains you name."], ["Keys kept outside", "A bound secret never<br>enters the sandbox."], ["Clean snapshots", "Secrets stay out of the<br>snapshots you build."], ["Code that stays yours", "Encrypted at rest and never<br>used for training."]];
 export default () => {
   const s = stage({ h: 560, fov: 28, pos: [0, 5, 42], look: [0, 0, 0] }); s.scene.add(floor(140, 3, -8.6, 0x0a2606));
   const box = new THREE.Group(), A = 9.6; box.position.set(-9, 0, 0); s.scene.add(box); box.add(wire(A, A, A, G));

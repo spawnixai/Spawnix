@@ -80,25 +80,25 @@ window.FA = (() => {
     on(window, "scroll", s, { passive: true }); s();
   }
 
-  /* hero lanes */
+  /* hero lanes: steps done once, then the steps that repeat for each copy */
   function demo(el) {
-    const D = JSON.parse($("script", el).textContent), box = $(".lanes", el), note = $(".note", el); let rows = [], t = 0;
-    const fmt = s => s < 1 ? +(s * 1000).toPrecision(3) + " ms" : s < 10 ? s.toFixed(2) + " s" : s.toFixed(1) + " s";
-    const pick = k => {
-      const d = D.tabs[k]; t = 0; note.textContent = d.note + " " + D.foot;
-      $$(".tabs button", el).forEach((b, i) => b.setAttribute("aria-pressed", i === k));
-      box.innerHTML = d.rows.map(([n, s], i) => `<div class="lane${i ? "" : " us"}${!i && s / d.speed < .12 ? " fast" : ""}"><span class="nm">${i ? n : `<span class="spk">${n}<\/span>`}<\/span><span>${d.rate ? Math.round(60 / s).toLocaleString("en-US") + " / min" : fmt(s)}<\/span><span class="trk"><i><\/i><\/span><span class="ct">0<\/span><span class="un"><\/span><\/div>`).join("");
-      rows = $$(".lane", box).map((r, i) => ({ s: d.rows[i][1] / d.speed, dot: $("i", r), tr: $(".trk", r), ct: $(".ct", r), un: $(".un", r), c: -1, u: d.unit }));
+    const D = JSON.parse($("script", el).textContent), box = $(".lanes", el), note = $(".note", el), STEP = .75; let rows = [], k = 0, t = 0;
+    const at = (r, f) => r.dot.style.transform = `translateX(${f * (r.tr.clientWidth - 12)}px)`;
+    const done = r => { r.ct.textContent = ++r.n; r.un.textContent = r.n === 1 ? "time" : "times"; at(r, 1); };
+    const pick = i => {
+      const d = D.tabs[i]; k = t = 0; note.textContent = d.note + " " + D.foot;
+      $$(".tabs button", el).forEach((b, j) => b.setAttribute("aria-pressed", i === j));
+      box.innerHTML = d.steps.map(([n, each]) => `<div class="lane${each ? " us" : ""}"><span class="nm">${n}<\/span><span>${each ? "each run" : "once"}<\/span><span class="trk"><i><\/i><\/span><span class="ct">0<\/span><span class="un">times<\/span><\/div>`).join("");
+      rows = $$(".lane", box).map((r, j) => ({ each: d.steps[j][1], dot: $("i", r), tr: $(".trk", r), ct: $(".ct", r), un: $(".un", r), n: 0 }));
+      if (still) rows.forEach(done);
     };
     $$(".tabs button", el).forEach((b, i) => b.onclick = () => pick(i)); pick(0);
-    loop(el, d => { t += d / 1000; for (const r of rows) {
-      const p = t / r.s, c = Math.floor(p), f = p - c, w = r.tr.clientWidth - 12;
-      r.dot.style.transform = `translateX(${(c % 2 ? 1 - f : f) * w}px)`;
-      if (c !== r.c) { r.c = c; r.ct.textContent = c; r.un.textContent = r.u + (c === 1 ? "" : r.u.endsWith("x") ? "es" : "s"); }
-    } });
+    if (!still) loop(el, d => { t += d / 1000;
+      if (t >= STEP) { t = 0; done(rows[k]); if (++k === rows.length) { k = rows.findIndex(r => r.each); rows.slice(k).forEach(r => at(r, 0)); } }
+      at(rows[k], t / STEP); });
   }
 
-  /* 25 s against 87 s */
+  /* 1 install against 20 */
   function race(el) {
     const [a, b] = $$(".bar i", el), A = +el.dataset.a, B = +el.dataset.b, full = 90, em = $("em", $(".g", el)); let t = 0, wait = 0;
     const mk = $(".mark", el), place = () => { const x = $(".bar", el); mk.style.left = x.offsetLeft + x.clientWidth * A / full + "px"; em.style.left = `calc(${A / full * 100}% + 10px)`; };
@@ -153,11 +153,11 @@ window.FA = (() => {
   function pricing(el) {
     const D = JSON.parse($("script", el).textContent), S = D.sizes, sz = $("#p-size"), n = $("#p-n"), h = $("#p-h"), nt = $("#p-nt"), ht = $("#p-ht");
     const MON = 730 * 60, num = v => Math.round(v).toLocaleString("en-US"), fill = r => r.style.setProperty("--p", (r.value - r.min) / (r.max - r.min) * 100 + "%");
-    let runs = 2000, min = 30, shown = 0, goal = 0;
+    let runs = 2000, min = 30, shown = 0, goal = 0, rate = 0;
     const nice = v => { const p = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1); return Math.round(v / p) * p; };
     const dur = m => m < 60 ? Math.round(m) + " min" : m >= MON ? "24/7" : +(m / 60).toFixed(m < 600 ? 1 : 0) + " h";
     const parse = s => { s = s.trim().toLowerCase(); if (/24\s*\/\s*7/.test(s)) return MON; const v = parseFloat(s); if (!(v > 0)) return null; return Math.min(MON, Math.max(1, /h/.test(s) ? v * 60 : /d/.test(s) ? v * 1440 : v)); };
-    const show = () => { const s = S[sz.value], hrs = runs * min / 60, cost = hrs * (s[1] * D.v + s[2] * D.g); goal = cost;
+    const show = () => { const s = S[sz.value], hrs = runs * min / 60, cost = hrs * (rate = s[1] * D.v + s[2] * D.g); goal = cost;
       n.value = Math.log10(runs) / 6 * 1000; h.value = Math.log(min) / Math.log(MON) * 1000; [sz, n, h].forEach(fill);
       $("#p-sl").innerHTML = `<b>${s[0]}<\/b>${s[1]} vCPU · ${s[2]} GiB`; if (document.activeElement !== nt) nt.value = num(runs); if (document.activeElement !== ht) ht.value = dur(min);
       $("#p-sum").innerHTML = `${num(runs)} × ${dur(min)} = <b>${num(hrs)} sandbox hours<\/b> a month`; $("#p-hrs").textContent = num(hrs) + " sandbox hours"; };
@@ -166,10 +166,9 @@ window.FA = (() => {
     [nt, ht].forEach(i => i.onkeydown = e => { if (e.key === "Enter") i.blur(); }); show(); shown = goal;
     const amt = $("#p-amt"), put = () => amt.textContent = "$" + (shown < 100 ? shown.toFixed(2) : num(shown)); put();
     const seg = $$(".seg button", el), P = $$(".pc", el); seg.forEach((b, i) => b.onclick = () => { seg.forEach((x, j) => x.setAttribute("aria-pressed", i === j)); P.forEach((x, j) => x.hidden = i !== j); });
-    const R = $$(".r5 div", el).map((r, i) => ({ i: $("i", r), e: $("em", r), s: D.race[i][1] })), max = Math.max(...R.map(r => r.s)) * 1.1; let t = 0, go = still;
-    if (still) t = 1e3; $("#replay").onclick = () => { t = 0; go = true; }; seen($(".r5", el), () => go = true, .5);
+    const R = $$(".r5 div", el).map((r, i) => ({ i: $("i", r), e: $("em", r), h: D.use[i] }));
     loop(el, d => { if (shown !== goal) { shown += (goal - shown) * (1 - Math.exp(-d / 90)); if (Math.abs(goal - shown) < Math.max(.004, goal * .0005)) shown = goal; put(); }
-      if (go) { t += d / 1000 * 25; if (t > max * 2) go = false; } for (const r of R) { const v = Math.min(t, r.s); r.i.style.width = v / max * 100 + "%"; r.e.textContent = (v < r.s ? Math.round(v) : r.s) + " s"; } });
+      for (const r of R) { r.i.style.width = r.h / D.use[3] * 100 + "%"; const m = r.h * rate; r.e.textContent = "$" + (m < 10 ? m.toFixed(2) : num(m)); } });
   }
 
   function faq(el) {

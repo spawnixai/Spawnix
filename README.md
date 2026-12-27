@@ -18,7 +18,7 @@ Spawnix is a sandbox platform for AI agents. You describe a machine and give a c
 
 An agent's result only counts if the machine under it worked. So the machine is checked first, and each failure is reported with its owner.
 
-> **Status: in development.** This repository holds the website, the documentation and the console preview. The CLI, the SDKs and the API come with the private beta and are not published yet, so the commands below show the interface they are being built to. Speed figures are launch targets.
+> **Status: in development.** This repository holds the website, the documentation and the console preview. The sandboxes, the CLI, the SDKs and the API come with the private beta and are not available yet. The sections below describe how they will work.
 
 ## Contents
 
@@ -36,7 +36,7 @@ An agent's result only counts if the machine under it worked. So the machine is 
 - [HTTP API](#http-api)
 - [CI runners](#ci-runners)
 - [Pods](#pods)
-- [Launch targets](#launch-targets)
+- [What will be measured](#what-will-be-measured)
 - [Limits](#limits)
 - [Exit codes and errors](#exit-codes-and-errors)
 - [Run the website](#run-the-website)
@@ -110,7 +110,6 @@ Available with the private beta.
 
 ```bash
 spawnix signup
-spawnix credits claim
 spawnix doctor
 ```
 
@@ -209,7 +208,7 @@ Add `--idle-pause 5m` to have it happen without asking. The animation shows a Me
 | | Promise | What it means |
 | --- | --- | --- |
 | 01 | Closed to everyone | No sandbox can see, reach or address another, yours or a stranger's |
-| 02 | Attacked by us first | We try to break out and to cross between accounts, to find a gap before anyone else |
+| 02 | Tested before it opens | Escape tests and tests between accounts come before the beta takes its first user |
 | 03 | Network on your terms | Open, off, or a list of domains, with refused connections logged |
 | 04 | Keys kept outside | With `--no-raw`, a bound secret never enters the sandbox |
 | 05 | Clean snapshots | Saving a sandbox that was given a secret needs `--force` |
@@ -219,9 +218,9 @@ Found a weakness? Please report it in private first. [SECURITY.md](SECURITY.md) 
 
 ## Pricing
 
-<img src="docs/media/sizes.gif" width="100%" alt="Eight columns show the sandbox sizes from Micro to XL+ with the price of one hour">
+<img src="docs/media/sizes.gif" width="100%" alt="Six columns show the sandbox sizes from Micro to Large+ with the price of one hour">
 
-Two rates, billed by the second: **$0.048 for a vCPU-hour** and **$0.015 for a GiB-hour**. No plan and no minimum.
+Two planned rates, billed by the second: **$0.048 for a vCPU-hour** and **$0.015 for a GiB-hour**. No plan and no minimum. We confirm the rates before billing starts.
 
 | Size | vCPU | Memory | An hour | Always on, 730 h |
 | --- | ---: | ---: | ---: | ---: |
@@ -230,9 +229,7 @@ Two rates, billed by the second: **$0.048 for a vCPU-hour** and **$0.015 for a G
 | Compact | 2 | 8 GiB | $0.216 | $158 |
 | Medium | 4 | 16 GiB | $0.432 | $315 |
 | Large | 8 | 16 GiB | $0.624 | $456 |
-| Large+ | 8 | 32 GiB | $0.864 | $631 |
-| XL | 16 | 32 GiB | $1.248 | $911 |
-| XL+ | 16 | 64 GiB | $1.728 | $1,261 |
+| Large+ | 8 | 24 GiB | $0.744 | $543 |
 
 | Situation | Billed |
 | --- | --- |
@@ -253,8 +250,6 @@ Some jobs, worked out:
 
 **Three places for a limit.** A run quoted above its cap does not start. A sandbox that reaches its cap pauses and keeps its files. A project limit refuses new work and pauses what is running.
 
-A new account gets $10 of credit without a card, and $40 more when a card is added.
-
 ## Command line
 
 The program prints text on a terminal and JSON everywhere else, so an agent can pipe it without extra flags.
@@ -262,7 +257,7 @@ The program prints text on a terminal and JSON everywhere else, so an agent can 
 | Command | What it does |
 | --- | --- |
 | `spawnix signup` / `login` | Create an account, or sign in on this machine |
-| `spawnix me` | Your limits, credit and spend |
+| `spawnix me` | Your limits and spend |
 | `spawnix doctor` | Check the setup and say how to fix it |
 | `spawnix snapshot create` | Build, run setup, run verify, store if it passes |
 | `spawnix snapshot list` / `show` / `delete` | Look at snapshots, or remove one for good |
@@ -389,27 +384,26 @@ From inside the sandbox:
 curl http://pod.internal:8080/score -d @answer.json
 ```
 
-## Launch targets
+## What will be measured
 
-These are the figures the service is being built to. They are targets, not measurements. Dated results with the method will replace them.
+There are no speed figures yet. Each result will be published with its date, the method and the raw data.
 
-| Step | Target |
-| --- | ---: |
-| A ready sandbox, from the request | 9 ms |
-| First command running | 50 ms |
-| Wake a paused sandbox, until its database answers | 110 ms |
-| Agent step on a warm repo, edit then type-check | 0.7 s |
-| 100 sandboxes together, slowest 5% | 1.0 s |
-| 20 copies of a warm workspace, all usable | 1.5 s |
-| One whole agent task, 20 steps on a large repo | 45 s |
+| Measurement | The clock starts when | The clock stops when |
+| --- | --- | --- |
+| Sandbox ready | The request is sent | The first command has answered |
+| 100 sandboxes together | The first request is sent | 95 of them have answered |
+| Wake after a pause | The resume request is sent | A database inside answers a query |
+| One agent step | A file is changed | The type-check has finished |
+| One CI job | The job is picked up | The last step has finished |
+| 20 copies of one workspace | The fork request is sent | All 20 accept a command |
 
 ## Limits
 
 | Limit | New account | How to raise it |
 | --- | --- | --- |
-| Sandboxes at once | 20 | Add a card, or ask |
-| Largest size | 16 vCPU, 64 GiB | Ask |
-| Longest session | 8 hours awake | Dedicated: 24 hours |
+| Sandboxes at once | 20 | Ask |
+| Largest size | 8 vCPU, 24 GiB | Ask |
+| Longest session | 8 hours awake | Ask |
 | Paused sandbox kept | 30 days | Resuming starts the count again |
 | Failed sandbox kept | 7 days | Delete it sooner if you like |
 | Data sent out | 100 GB a month | Ask |
@@ -443,7 +437,6 @@ These are the figures the service is being built to. They are targets, not measu
 
 | Code | Fix |
 | --- | --- |
-| `credit_unclaimed` | Run `spawnix credits claim` |
 | `cap_exceeded` | Raise `--cap`, or lower `--count` or `--timeout` |
 | `verify_failed` | Read the build log. The verify command did not exit with zero |
 | `snapshot_not_found` | Check the alias with `spawnix snapshot list` |
@@ -469,7 +462,7 @@ These are the figures the service is being built to. They are targets, not measu
 
 The site is plain HTML, CSS and JavaScript with no framework. The build needs only Node.js 20 or newer.
 
-<img src="docs/media/site-home.gif" width="100%" alt="The home page: the 3D beetle, the speed simulation, the diamond and the security cube">
+<img src="docs/media/site-home.gif" width="100%" alt="The home page: the 3D beetle, the steps of a run, the diamond and the security cube">
 
 | Pricing | Documentation |
 | --- | --- |
@@ -558,7 +551,7 @@ The last command renders only the scenes you name. Add `--still` for four test f
 **Here now**
 
 - [x] Documentation of the interface: commands, routes, SDK calls and error codes
-- [x] Prices and calculator
+- [x] Planned prices and calculator
 - [x] Console preview with sample data
 
 **Private beta**
