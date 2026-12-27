@@ -92,9 +92,18 @@ async function read(req, env, url) {
   return new Response(`<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inbox, Spawnix</title><style>body{background:#000;color:#fff;font:16px/1.5 system-ui;margin:0 auto;max-width:760px;padding:24px 16px}a,b{color:#39ff14}ul{list-style:none;padding:0}li{border:1px solid #333;padding:16px;margin:12px 0}header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 16px}span,dt,summary{color:#8f8f8f;font-size:14px}dd{margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}button{background:#222;color:#fff;border:1px solid #555;padding:10px 14px;margin-top:8px}</style><h1>Inbox</h1><p>${rows.length} messages. <a href="/inbox.csv">Download as CSV</a></p><ul>${items}</ul></html>`, { headers: { ...secure, "content-type": "text/html; charset=utf-8" } });
 }
 
+// One address for everybody: no www, and always https.
+function home(address) {
+  const url = new URL(address), local = /^(localhost|127\.0\.0\.1)$/.test(url.hostname);
+  if (local || (url.protocol === "https:" && !url.hostname.startsWith("www."))) return null;
+  url.protocol = "https:"; url.hostname = url.hostname.replace(/^www\./, "");
+  return url.href;
+}
+
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url);
+    const url = new URL(req.url), to = home(req.url);
+    if (to) return new Response(null, { status: 308, headers: { location: to } });
     if (url.pathname === "/api/forms") return receive(req, env, url).catch(e => { console.error(e); return json(500, "Something went wrong on our side. Please try again."); });
     if (url.pathname === "/inbox" || url.pathname === "/inbox.csv") return read(req, env, url);
     return env.ASSETS.fetch(req);
