@@ -18,10 +18,11 @@
     "check": "node scripts/build.mjs && node scripts/check.mjs",
     "preview": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
-    "test": "npm run build && node --test worker/index.test.mjs",
+    "test": "npm run build && node --test worker/*.test.mjs",
     "media": "node scripts/media/render.mjs && node scripts/media/site.mjs && node scripts/media/icons.mjs"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@privy-io/react-auth": "^3.54.0",
     "esbuild": "^0.28.2",
     "react": "^19.3.1",

@@ -2,7 +2,7 @@
 // app.js loads it on the first click, or right away for a visitor who connected before.
 import { createElement as h, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { PrivyProvider, useConnectWallet, useLogin, usePrivy, useWallets } from "@privy-io/react-auth";
+import { PrivyProvider, getAccessToken, useConnectWallet, useLogin, usePrivy, useWallets } from "@privy-io/react-auth";
 
 const KEY = "spawnix-wallet"; // "1" while a wallet is connected, nothing else is kept
 const remember = on => { try { localStorage.setItem(KEY, on ? "1" : "0"); } catch { /* storage is off */ } };
@@ -53,4 +53,6 @@ export async function start({ appId, onChange }) {
   }, h(Wallet, { signIn })));
 }
 export const connect = () => { if (api) api.connect(); else wanted = true; };
+// Proves to our own server who is signed in. Empty for a visitor who is not.
+export const token = () => getAccessToken().catch(() => null);
 export const disconnect = () => api?.disconnect();

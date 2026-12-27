@@ -9,7 +9,7 @@ const PORT = 8799, B = `http://127.0.0.1:${PORT}`, PASS = "local-test-password";
 let child, dir;
 before(async () => {
   dir = await mkdtemp(join(tmpdir(), "spawnix-"));
-  child = spawn("npx", ["wrangler", "dev", "--port", PORT, "--persist-to", dir, "--var", `INBOX_PASSWORD:${PASS}`], { detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
+  child = spawn("npx", ["wrangler", "dev", "--port", PORT, "--inspector-port", PORT + 100, "--persist-to", dir, "--var", `INBOX_PASSWORD:${PASS}`], { detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
   let log = ""; child.stdout.on("data", d => log += d); child.stderr.on("data", d => log += d);
   for (let i = 0; i < 80; i++) { try { if ((await fetch(B + "/")).ok) return; } catch { /* not up yet */ } await new Promise(r => setTimeout(r, 500)); }
   throw Error("wrangler did not start\n" + log);

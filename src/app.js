@@ -45,6 +45,7 @@ window.FA = (() => {
     });
   }
 
+  const account = { token: async () => null };
   // The wallet code is large, so it is loaded only when somebody asks for it.
   function wallet() {
     const { privy: appId, wallet: src } = document.body.dataset, btns = $$("button[data-wallet]"), box = $("#wallet"), say = $("#wa-s");
@@ -55,6 +56,7 @@ window.FA = (() => {
       if (s.state === "on" && now.state !== "on") say.textContent = "Wallet connected";
       now = s; btns.forEach(b => b.classList.toggle("on", s.state === "on"));
       label(s.state === "on" ? s.address.slice(0, 6) + "…" + s.address.slice(-4) : s.state === "busy" ? "Loading…" : "Connect wallet");
+      document.dispatchEvent(new CustomEvent("spawnix:wallet", { detail: s }));
       if (s.state === "on") $(".wa", box).textContent = s.address; else if (box.open) box.close();
     };
     // A dropped connection is common on a phone. Some browsers remember a failed address, so each try uses its own.
@@ -70,8 +72,55 @@ window.FA = (() => {
     box.onclick = e => { if (e.target === box) box.close(); };
     $("[data-wallet-copy]").onclick = e => { const b = e.target, note = t => { b.textContent = t; setTimeout(() => { b.textContent = "Copy address"; }, 1600); }; navigator.clipboard.writeText(now.address).then(() => note("Copied"), () => note("Select and copy")); };
     $("[data-wallet-off]").onclick = async () => (await mod).disconnect();
+    account.token = async () => mod ? (await mod).token() : null;
     let before = false; try { before = localStorage.getItem("spawnix-wallet") === "1"; } catch { /* storage is off */ }
     if (before) { label("Loading…"); load().catch(fail); }
+  }
+
+  /* the page /run */
+  function runner(el) {
+    const form = $("form", el), msg = $(".msg", el), info = $("[data-info]", el), join = $("[data-join]", el), out = $("[data-out]", el), list = $("[data-list]", el), go = $("button[type=submit]", form);
+    const NAME = { starting: "Starting", running: "Working", done: "Finished", limit: "Stopped at the spend limit", stopped: "Stopped", failed: "Failed", refused: "Declined" };
+    const make = (tag, cls, t) => { const n = document.createElement(tag); if (cls) n.className = cls; if (t !== undefined) n.textContent = t; return n; };
+    const live = r => r.state === "starting" || r.state === "running", money = c => "$" + (c / 100).toFixed(2);
+    let cur = null, timer = 0, signed = false, seen = 0;
+    const call = async (path = "", method = "GET", body) => {
+      const t = await account.token(); if (!t) throw Error("Please connect your wallet and sign in.");
+      let r; try { r = await fetch("/api/runs" + path, { method, headers: { authorization: "Bearer " + t, ...(body ? { "content-type": "application/json" } : {}) }, body: body && JSON.stringify(body) }); } catch { throw Error("The connection was lost. Trying again."); }
+      const a = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(Error(a.message || "That did not go through. Please try again."), { status: r.status }); return a;
+    };
+    const paint = r => {
+      out.hidden = false; $("[data-state]", out).textContent = NAME[r.state] || r.state; $("[data-state]", out).className = live(r) ? "lv" : ""; $("[data-cost]", out).textContent = r.cost === null ? "" : money(r.cost);
+      $("[data-task]", out).textContent = (r.repo ? r.repo.replace("https://github.com/", "") + ": " : "") + r.task; $("[data-stop]", out).hidden = !live(r); $("[data-del]", out).hidden = live(r);
+      const box = $(".steps", out), low = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+      box.replaceChildren(...(r.steps.length ? r.steps.map(s => make("pre", s.t, s.s)) : [make("p", "fine", live(r) ? "The sandbox is starting." : "Nothing was recorded.")])); if (low) box.scrollTop = box.scrollHeight;
+    };
+    const refresh = async () => {
+      const a = await call(), n = a.runs.length; go.disabled = !a.open || !a.left;
+      info.textContent = !a.open ? "Runs are not open yet." : a.left ? `${a.left} of ${a.perDay} runs left today. Each stops at ${money(a.capCents)}.` : a.full ? "All runs of today are taken. New ones open at 00:00 UTC." : "You have used your runs for today. New ones open at 00:00 UTC.";
+      $("[data-past]", el).hidden = !n; list.replaceChildren(...a.runs.map(r => { const b = make("button"); b.append(make("span", "", r.task), make("small", "", `${NAME[r.state] || r.state}, ${r.at.slice(0, 16).replace("T", " ")} UTC`)); b.onclick = () => { open(r.id); out.scrollIntoView({ block: "center" }); }; return b; }));
+      return a;
+    };
+    const open = async id => {
+      cur = id; clearTimeout(timer); const mine = ++seen;
+      try { const r = await call("/" + id); if (mine !== seen) return; msg.textContent = ""; paint(r); if (live(r)) timer = setTimeout(() => open(id), 3000); else refresh().catch(() => {}); }
+      catch (e) { if (mine !== seen) return; msg.textContent = e.message; if (!e.status || e.status >= 500) timer = setTimeout(() => open(id), 6000); }
+    };
+    form.onsubmit = async e => {
+      e.preventDefault(); if (!signed) { $("button[data-wallet]").click(); return; }
+      go.disabled = true; msg.textContent = "Starting…";
+      try { const r = await call("", "POST", Object.fromEntries(new FormData(form))); msg.textContent = ""; form.reset(); paint(r); await refresh(); open(r.id); }
+      catch (x) { msg.textContent = x.message; go.disabled = false; }
+    };
+    $("[data-stop]", out).onclick = async () => { try { msg.textContent = (await call(`/${cur}/stop`, "POST")).message; } catch (x) { msg.textContent = x.message; } };
+    $("[data-del]", out).onclick = async () => { try { await call("/" + cur, "DELETE"); clearTimeout(timer); seen++; out.hidden = true; msg.textContent = "The run was deleted."; await refresh(); } catch (x) { msg.textContent = x.message; } };
+    join.onclick = () => $("button[data-wallet]").click();
+    document.addEventListener("spawnix:wallet", async ({ detail: s }) => {
+      const now = s.state === "on"; if (now === signed) return; signed = now; join.hidden = now;
+      if (!now) { clearTimeout(timer); seen++; out.hidden = true; $("[data-past]", el).hidden = true; info.textContent = "Sign in with a wallet to start a run."; go.disabled = false; return; }
+      try { const a = await refresh(), r = a.runs.find(live); if (r) open(r.id); } catch (x) { msg.textContent = x.message; }
+    });
+    fetch("/api/runs/open").then(r => r.json()).then(a => { if (!a.open) { info.textContent = "Runs are not open yet."; go.disabled = true; } }, () => {});
   }
 
   function header() {
@@ -315,7 +364,7 @@ float r=length(q*vec2(1.,1.15)),a=l*.32*f;a+=exp(-r*r/70.)*.2*G;for(int i=0;i<3;
     loop(el, ms => { if (ms > 34) { if (++slow > 14 && q > .8) { q *= .8; slow = 0; } } else slow = Math.max(0, slow - .5); t += ms / 1000; kick *= Math.exp(-ms * .005); if (t > next) { spawn(); next = t + 2.5; } frame(ms); });
   }
 
-  const parts = { spawn3d, console: console_, demo, race, stack, events, agents, forks, cube, pricing, faq, diamond, bridge, filter };
+  const parts = { runner, spawn3d, console: console_, demo, race, stack, events, agents, forks, cube, pricing, faq, diamond, bridge, filter };
   return {
     chrome, wallet, stop() { off.forEach(f => f()); off = []; },
     init() { header(); $$("[data-js]").forEach(e => { try { parts[e.dataset.js](e); } catch (x) { console.error(e.dataset.js, x); } }); $$(".pn").forEach(p => seen(p, () => p.classList.add("in"))); if (location.hash === "#request-access") $("#access")?.showModal(); },

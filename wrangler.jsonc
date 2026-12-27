@@ -16,7 +16,10 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/*", "!/wallet/*", "!/fonts/*"]
   },
-  "durable_objects": { "bindings": [{ "name": "INBOX", "class_name": "Inbox" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inbox"] }],
+  "durable_objects": { "bindings": [{ "name": "INBOX", "class_name": "Inbox" }, { "name": "RUNS", "class_name": "Runs" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inbox"] }, { "tag": "v2", "new_sqlite_classes": ["Runs"] }],
+  // Agent runs. The most a day can cost is RUNS_PER_DAY x RUN_CAP_CENTS, plus at most one model request for each run.
+  "vars": { "RUNS_PER_ACCOUNT": 2, "RUNS_PER_DAY": 6, "RUN_CAP_CENTS": 50 },
+  "keep_vars": true,
   "observability": { "enabled": true }
 }

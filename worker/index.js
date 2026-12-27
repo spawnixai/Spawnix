@@ -1,8 +1,10 @@
-// Serves the forms of the website. Everything else comes from dist/.
+// Serves the forms of the website and the agent runs (runs.js). Everything else comes from dist/.
 //   POST /api/forms   stores one message
 //   GET  /inbox       shows the messages, protected with the secret INBOX_PASSWORD
 //   GET  /inbox.csv   the same as a file
 import { DurableObject } from "cloudflare:workers";
+import { Runs, runs } from "./runs.js";
+export { Runs };
 
 const FIELDS = {
   access: ["email", "company", "use", "peak", "note"],
@@ -105,6 +107,7 @@ export default {
     const url = new URL(req.url), to = home(req.url);
     if (to) return new Response(null, { status: 308, headers: { location: to } });
     if (url.pathname === "/api/forms") return receive(req, env, url).catch(e => { console.error(e); return json(500, "Something went wrong on our side. Please try again."); });
+    if (url.pathname === "/api/runs" || url.pathname.startsWith("/api/runs/")) return runs(req, env, url).catch(e => { console.error(e); return json(500, "Something went wrong on our side. Please try again."); });
     if (url.pathname === "/inbox" || url.pathname === "/inbox.csv") return read(req, env, url);
     return env.ASSETS.fetch(req);
   },

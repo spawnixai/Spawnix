@@ -497,12 +497,22 @@ This builds the site, serves it on `http://localhost:4173` and builds again when
 
 **Forms.** Messages from the forms are stored in the Worker's own database and can be read at `/inbox`. Add a secret named `INBOX_PASSWORD` to the Worker to open that page. The browser asks for a user name too, and any name works. The inbox can be saved as a CSV file.
 
+**Agent runs.** On [`/run`](https://spawnix.io/run) a visitor signs in with a wallet, describes a task and names a public repository. Claude then does the task in a Linux sandbox hosted by Anthropic ([Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview)), and the page shows each command and its output. The page is closed until the Worker has a secret named `ANTHROPIC_API_KEY`. The limits are in `wrangler.jsonc`:
+
+| Setting | Value | Meaning |
+| --- | --- | --- |
+| `RUNS_PER_ACCOUNT` | 2 | Runs for one account in a UTC day |
+| `RUNS_PER_DAY` | 6 | Runs for everybody together in a UTC day |
+| `RUN_CAP_CENTS` | 50 | A run is stopped at this list cost, in US cents. The request that crosses it still completes |
+
+The runs use Anthropic's sandboxes, not the Spawnix snapshots described above, which are still in development.
+
 **Wallets.** The Connect wallet button uses [Privy](https://privy.io). Its public app ID is `privyAppId` in `site.config.json`; leave it empty to build the site without the button. The wallet code is loaded when a visitor presses the button.
 
 ```text
 src/
   partials.html      header, menus, footer and the access dialog
-  pages/             one file for each of the 69 pages, the path is the URL
+  pages/             one file for each of the 70 pages, the path is the URL
   styles.css         all styles
   app.js             page behaviour: WebGL beetle, diamond, cube, calculator, console
   wallet.js          connect wallet, with Privy
@@ -516,7 +526,8 @@ scripts/
   media/             3D scenes of this README
 worker/
   index.js           receives the forms and shows the inbox
-  index.test.mjs     tests for it
+  runs.js            agent runs
+  *.test.mjs         tests for both
 site.config.json     public address and Privy app ID
 wrangler.jsonc       Cloudflare settings
 docs/media/          rendered animations and screenshots
