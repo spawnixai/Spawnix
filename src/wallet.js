@@ -16,12 +16,13 @@ const canSignIn = id => fetch(`https://auth.privy.io/api/v1/apps/${id}`, { heade
 function Wallet({ signIn }) {
   const { ready, authenticated, user, logout } = usePrivy(), { wallets, ready: found } = useWallets(), active = useRef(remembered());
   const paint = () => {
-    const address = authenticated ? user?.wallet?.address : active.current ? wallets[0]?.address : null;
+    // Where signing in is on, a wallet counts only after its signature was accepted.
+    const address = authenticated ? user?.wallet?.address : active.current && !signIn ? wallets[0]?.address : null;
     show(address ? { state: "on", address } : { state: ready && (found || !active.current) ? "off" : "busy" });
   };
   const done = () => { active.current = true; remember(true); paint(); };
   const { login } = useLogin({ onComplete: done, onError: paint });
-  const { connectWallet } = useConnectWallet({ onSuccess: done, onError: paint });
+  const { connectWallet } = useConnectWallet({ onSuccess: () => { if (!signIn) done(); }, onError: paint });
   useEffect(() => {
     api = {
       connect: () => signIn && !authenticated ? login({ loginMethods: ["wallet"] }) : connectWallet(),
