@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://spawnix.io"><b>spawnix.io</b></a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="#command-line">CLI</a> ·
