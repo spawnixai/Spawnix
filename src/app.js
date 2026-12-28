@@ -390,7 +390,16 @@ float r=length(q*vec2(1.,1.15)),a=l*.32*f;a+=exp(-r*r/70.)*.2*G;for(int i=0;i<3;
     });
   }
   /* the page /login */
-  function signin(el) { document.addEventListener("spawnix:wallet", ({ detail: s }) => { if (s.state === "on") { $("[data-say]", el).textContent = "Signed in. Opening the console…"; location.href = "/console"; } }); }
+  function signin(el) {
+    let going = false;
+    document.addEventListener("spawnix:wallet", async ({ detail: s }) => {
+      if (s.state !== "on" || going) return; going = true; $("[data-say]", el).textContent = "Signed in. Opening the console…";
+      // The wallet service saves the sign-in a moment after it reports it. Leaving earlier would lose it.
+      await account.token().catch(() => null); await new Promise(r => setTimeout(r, 1200));
+      try { localStorage.setItem("spawnix-wallet", "1"); } catch { /* storage is off */ }
+      location.href = "/console";
+    });
+  }
 
   const parts = { runner, panel, signin, spawn3d, console: console_, demo, race, stack, events, agents, forks, cube, pricing, faq, diamond, bridge, filter };
   return {
