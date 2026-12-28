@@ -3,7 +3,7 @@
 Please tell us in private before you tell others.
 
 1. On this repository, open the **Security** tab and choose **Report a vulnerability**, if it is shown.
-2. Otherwise send a direct message to [@spawnixagent](https://x.com/spawnixagent) on X and ask for a private channel. Leave the details out of the first message.
+2. Otherwise send a direct message to [@spawnixio](https://x.com/spawnixio) on X and ask for a private channel. Leave the details out of the first message.
 
 Include the page or the part it concerns, the steps to repeat it, and what someone could do with it.
 

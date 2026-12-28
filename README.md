@@ -11,7 +11,7 @@
   <a href="#http-api">API</a> ·
   <a href="#pricing">Pricing</a> ·
   <a href="#run-the-website">Run the website</a> ·
-  <a href="https://x.com/spawnixagent">@spawnixagent</a>
+  <a href="https://x.com/spawnixio">@spawnixio</a>
 </p>
 
 Spawnix is a sandbox platform for AI agents. You describe a machine and give a command that proves it works. Spawnix builds the machine, runs your command and stores the result only if it passes. After that, every agent starts from its own copy.

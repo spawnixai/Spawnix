@@ -78,7 +78,7 @@ ${open ? "" : '<meta name="robots" content="noindex">\n'}${site && open ? `<link
 <meta property="og:title" content="${esc(meta.title)}">
 <meta property="og:description" content="${esc(about)}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:site" content="@spawnixagent">
+<meta name="twitter:site" content="@spawnixio">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
