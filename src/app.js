@@ -46,6 +46,15 @@ window.FA = (() => {
   }
 
   const account = { token: async () => null };
+  const NAME = { starting: "Starting", running: "Working", done: "Finished", limit: "Stopped at the spend limit", stopped: "Stopped", failed: "Failed", refused: "Declined" };
+  const make = (tag, cls, t) => { const n = document.createElement(tag); if (cls) n.className = cls; if (t !== undefined) n.textContent = t; return n; };
+  const money = c => "$" + (c / 100).toFixed(2), when = s => s.slice(0, 16).replace("T", " ");
+  // Talks to our own server as the signed-in visitor.
+  const ask = async (path, method = "GET", body) => {
+    const t = await account.token(); if (!t) throw Error("Please connect your wallet and sign in.");
+    let r; try { r = await fetch(path, { method, headers: { authorization: "Bearer " + t, ...(body ? { "content-type": "application/json" } : {}) }, body: body && JSON.stringify(body) }); } catch { throw Error("The connection was lost. Trying again."); }
+    const a = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(Error(a.message || "That did not go through. Please try again."), { status: r.status }); return a;
+  };
   // The wallet code is large, so it is loaded only when somebody asks for it.
   function wallet() {
     const { privy: appId, wallet: src } = document.body.dataset, btns = $$("button[data-wallet]"), box = $("#wallet"), say = $("#wa-s");
@@ -80,15 +89,9 @@ window.FA = (() => {
   /* the page /run */
   function runner(el) {
     const form = $("form", el), msg = $(".msg", el), info = $("[data-info]", el), join = $("[data-join]", el), out = $("[data-out]", el), list = $("[data-list]", el), go = $("button[type=submit]", form);
-    const NAME = { starting: "Starting", running: "Working", done: "Finished", limit: "Stopped at the spend limit", stopped: "Stopped", failed: "Failed", refused: "Declined" };
-    const make = (tag, cls, t) => { const n = document.createElement(tag); if (cls) n.className = cls; if (t !== undefined) n.textContent = t; return n; };
-    const live = r => r.state === "starting" || r.state === "running", money = c => "$" + (c / 100).toFixed(2);
+    const live = r => r.state === "starting" || r.state === "running";
     let cur = null, timer = 0, signed = false, seen = 0;
-    const call = async (path = "", method = "GET", body) => {
-      const t = await account.token(); if (!t) throw Error("Please connect your wallet and sign in.");
-      let r; try { r = await fetch("/api/runs" + path, { method, headers: { authorization: "Bearer " + t, ...(body ? { "content-type": "application/json" } : {}) }, body: body && JSON.stringify(body) }); } catch { throw Error("The connection was lost. Trying again."); }
-      const a = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(Error(a.message || "That did not go through. Please try again."), { status: r.status }); return a;
-    };
+    const call = (path = "", ...more) => ask("/api/runs" + path, ...more);
     const paint = r => {
       out.hidden = false; $("[data-state]", out).textContent = NAME[r.state] || r.state; $("[data-state]", out).className = live(r) ? "lv" : ""; $("[data-cost]", out).textContent = r.cost === null ? "" : money(r.cost);
       $("[data-task]", out).textContent = (r.repo ? r.repo.replace("https://github.com/", "") + ": " : "") + r.task; $("[data-stop]", out).hidden = !live(r); $("[data-del]", out).hidden = live(r);
@@ -97,7 +100,7 @@ window.FA = (() => {
     };
     const refresh = async () => {
       const a = await call(), n = a.runs.length; go.disabled = !a.open || !a.left;
-      info.textContent = !a.open ? "Runs are not open yet." : a.left ? `${a.left} of ${a.perDay} runs left today. Each stops at ${money(a.capCents)}.` : a.full ? "All runs of today are taken. New ones open at 00:00 UTC." : "You have used your runs for today. New ones open at 00:00 UTC.";
+      info.textContent = !a.open ? "Runs are closed at the moment." : a.left ? `${a.left} of ${a.perDay} runs left today. Each stops at ${money(a.capCents)}.` : a.full ? "All runs of today are taken. New ones open at 00:00 UTC." : "You have used your runs for today. New ones open at 00:00 UTC.";
       $("[data-past]", el).hidden = !n; list.replaceChildren(...a.runs.map(r => { const b = make("button"); b.append(make("span", "", r.task), make("small", "", `${NAME[r.state] || r.state}, ${r.at.slice(0, 16).replace("T", " ")} UTC`)); b.onclick = () => { open(r.id); out.scrollIntoView({ block: "center" }); }; return b; }));
       return a;
     };
@@ -118,9 +121,9 @@ window.FA = (() => {
     document.addEventListener("spawnix:wallet", async ({ detail: s }) => {
       const now = s.state === "on"; if (now === signed) return; signed = now; join.hidden = now;
       if (!now) { clearTimeout(timer); seen++; out.hidden = true; $("[data-past]", el).hidden = true; info.textContent = "Sign in with a wallet to start a run."; go.disabled = false; return; }
-      try { const a = await refresh(), r = a.runs.find(live); if (r) open(r.id); } catch (x) { msg.textContent = x.message; }
+      try { const a = await refresh(), r = a.runs.find(x => "#" + x.id === location.hash) || a.runs.find(live); if (r) open(r.id); } catch (x) { msg.textContent = x.message; }
     });
-    fetch("/api/runs/open").then(r => r.json()).then(a => { if (!a.open) { info.textContent = "Runs are not open yet."; go.disabled = true; } }, () => {});
+    fetch("/api/runs/open").then(r => r.json()).then(a => { if (!a.open) { info.textContent = "Runs are closed at the moment."; go.disabled = true; } }, () => {});
   }
 
   function header() {
@@ -298,7 +301,6 @@ void main(){vec2 p=(gl_FragCoord.xy*2.-R)/R.y;vec4 c=px(p);gl_FragColor=c;}`;
   function console_(el) {
     const T = $$("[role=tab]", el), P = $$("[role=tabpanel]", el), pick = i => { T.forEach((t, j) => { t.setAttribute("aria-selected", i === j); t.tabIndex = i === j ? 0 : -1; }); P.forEach((p, j) => p.hidden = i !== j); };
     T.forEach((t, i) => { t.onclick = () => pick(i); t.onkeydown = e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); const n = (i + d + T.length) % T.length; pick(n); T[n].focus(); } }; });
-    $$("[data-toggle]", el).forEach(b => b.onclick = () => { const r = b.closest("tr"), on = r.dataset.st !== "awake", s = $(".dot", r); r.dataset.st = s.textContent = on ? "awake" : "paused"; s.classList.toggle("z", !on); b.textContent = on ? "Pause" : "Resume"; b.setAttribute("aria-label", b.textContent + " " + r.cells[0].textContent); $("[data-awake]", el).textContent = $$("[data-st=awake]", el).length; });
   }
 
   // The logo as a machine of cubes. It builds itself, then spawns small copies that crawl off over the floor.
@@ -364,7 +366,33 @@ float r=length(q*vec2(1.,1.15)),a=l*.32*f;a+=exp(-r*r/70.)*.2*G;for(int i=0;i<3;
     loop(el, ms => { if (ms > 34) { if (++slow > 14 && q > .8) { q *= .8; slow = 0; } } else slow = Math.max(0, slow - .5); t += ms / 1000; kick *= Math.exp(-ms * .005); if (t > next) { spawn(); next = t + 2.5; } frame(ms); });
   }
 
-  const parts = { runner, spawn3d, console: console_, demo, race, stack, events, agents, forks, cube, pricing, faq, diamond, bridge, filter };
+  /* the page /console */
+  function panel(el) {
+    const msg = $(".msg", el), inn = $("[data-in-view]", el), out = $("[data-out-view]", el), fresh = $("[data-new]", el), form = $(".kf", el); let signed = false;
+    const row = (...cells) => { const tr = make("tr"); cells.forEach(c => { const td = make("td"); typeof c === "string" ? td.textContent = c : td.append(c); tr.append(td); }); return tr; };
+    const keys = async () => {
+      const a = await ask("/api/keys"); $("[data-nokeys]", el).hidden = !!a.keys.length;
+      $("[data-keys]", el).replaceChildren(...a.keys.map(k => { const b = make("button", "mini", "Revoke"); let sure = false; b.setAttribute("aria-label", "Revoke " + k.name);
+        b.onclick = async () => { if (!sure) { sure = true; b.textContent = "Sure?"; setTimeout(() => { sure = false; b.textContent = "Revoke"; }, 4000); return; } try { msg.textContent = (await ask("/api/keys/" + k.id, "DELETE")).message; fresh.hidden = true; await keys(); } catch (x) { msg.textContent = x.message; } };
+        return row(k.name, "spx_…" + k.tail, when(k.at), k.used ? when(k.used) : "Never", b); }));
+    };
+    const load = async () => {
+      const a = await ask("/api/runs"); $("[data-left]", el).textContent = a.left; $("[data-of]", el).textContent = `of ${a.perDay} runs`; $("[data-cap]", el).textContent = money(a.capCents); $("[data-sum]", el).textContent = money(a.runs.reduce((n, r) => n + (r.cost || 0), 0)); $("[data-none]", el).hidden = !!a.runs.length;
+      $("[data-runs]", el).replaceChildren(...a.runs.map(r => { const l = make("a", "", r.id.slice(0, 12)); l.href = "/run#" + r.id; const t = make("span", "tsk", r.task); t.title = r.task; return row(l, t, NAME[r.state] || r.state, when(r.at), r.cost === null ? "" : money(r.cost)); }));
+      await keys();
+    };
+    form.onsubmit = async e => { e.preventDefault(); const b = $("button", form); b.disabled = true; try { const k = await ask("/api/keys", "POST", Object.fromEntries(new FormData(form))); form.reset(); msg.textContent = ""; $("pre", fresh).textContent = k.key; fresh.hidden = false; await keys(); } catch (x) { msg.textContent = x.message; } b.disabled = false; };
+    $("[data-join]", el).onclick = () => $("button[data-wallet]").click();
+    document.addEventListener("spawnix:wallet", async ({ detail: s }) => {
+      const now = s.state === "on"; if (now) $("[data-who]", el).textContent = s.address; if (now === signed) return; signed = now; msg.textContent = ""; fresh.hidden = true; $("pre", fresh).textContent = "";
+      if (!now) { inn.hidden = true; out.hidden = false; return; }
+      try { await load(); inn.hidden = false; out.hidden = true; } catch (x) { signed = false; msg.textContent = x.message; }
+    });
+  }
+  /* the page /login */
+  function signin(el) { document.addEventListener("spawnix:wallet", ({ detail: s }) => { if (s.state === "on") { $("[data-say]", el).textContent = "Signed in. Opening the console…"; location.href = "/console"; } }); }
+
+  const parts = { runner, panel, signin, spawn3d, console: console_, demo, race, stack, events, agents, forks, cube, pricing, faq, diamond, bridge, filter };
   return {
     chrome, wallet, stop() { off.forEach(f => f()); off = []; },
     init() { header(); $$("[data-js]").forEach(e => { try { parts[e.dataset.js](e); } catch (x) { console.error(e.dataset.js, x); } }); $$(".pn").forEach(p => seen(p, () => p.classList.add("in"))); if (location.hash === "#request-access") $("#access")?.showModal(); },

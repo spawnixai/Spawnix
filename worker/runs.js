@@ -4,6 +4,10 @@
 //   GET    /api/runs/:id       state and steps
 //   POST   /api/runs/:id/stop  stops it
 //   DELETE /api/runs/:id       deletes it, here and at Anthropic
+//   GET    /api/keys           the API keys of this account, without their values
+//   POST   /api/keys           makes one: {name}. Its value is in this answer and nowhere else
+//   DELETE /api/keys/:id       revokes one
+// Runs accept a Privy sign-in or an API key. Keys can only be managed with a sign-in.
 // Needs the secret ANTHROPIC_API_KEY. Without it the feature is closed.
 import { DurableObject } from "cloudflare:workers";
 import Anthropic from "@anthropic-ai/sdk";
@@ -16,6 +20,7 @@ const AGENT = {
 };
 const ENVIRONMENT = { name: "spawnix-runner", config: { type: "cloud", networking: { type: "limited", allow_package_managers: true } } };
 const REPO = /^https:\/\/github\.com\/[\w-]{1,39}\/[\w.-]{1,100}$/;
+const KEY = /^spx_[0-9a-f]{48}$/, KEYS = 5;
 const OUT = 6000, STEPS = 400, FRESH = 2500;
 const day = () => new Date().toISOString().slice(0, 10);
 const answer = (status, body) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -45,6 +50,7 @@ export class Runs extends DurableObject {
     super(ctx, env); this.sql = ctx.storage.sql; this.polls = new Map();
     this.sql.exec("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, who TEXT NOT NULL, day TEXT NOT NULL, at TEXT NOT NULL, task TEXT NOT NULL, repo TEXT NOT NULL, session TEXT, state TEXT NOT NULL, cost INTEGER, steps TEXT, stopped INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS keys (id TEXT PRIMARY KEY, who TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, tail TEXT NOT NULL, at TEXT NOT NULL, used TEXT)");
   }
   get claude() { return this.client ??= new Anthropic({ apiKey: this.env.ANTHROPIC_API_KEY, baseURL: this.env.CLAUDE_URL || undefined, timeout: 25_000 }); }
   // The agent and its environment are created once and used for every run. A changed definition gets a new one.
@@ -61,6 +67,19 @@ export class Runs extends DurableObject {
         agent: await keep("agent:", () => this.claude.beta.agents.create(AGENT)),
       };
     })().catch(e => { this.ready = null; throw e; });
+  }
+  keys(who) { return { max: KEYS, keys: this.sql.exec("SELECT id, name, tail, at, used FROM keys WHERE who = ? ORDER BY at DESC", who).toArray() }; }
+  addKey(who, name, hash, tail) {
+    if (this.sql.exec("SELECT COUNT(*) AS n FROM keys WHERE who = ?", who).one().n >= KEYS) return null;
+    const row = { id: "key_" + crypto.randomUUID().replaceAll("-", "").slice(0, 12), name, tail, at: new Date().toISOString(), used: null };
+    this.sql.exec("INSERT INTO keys (id, who, hash, name, tail, at) VALUES (?, ?, ?, ?, ?, ?)", row.id, who, hash, name, tail, row.at);
+    return row;
+  }
+  dropKey(who, id) { return this.sql.exec("DELETE FROM keys WHERE id = ? AND who = ? RETURNING id", id, who).toArray().length > 0; }
+  owner(hash) {
+    const k = this.sql.exec("SELECT id, who, used FROM keys WHERE hash = ?", hash).toArray()[0]; if (!k) return null;
+    const now = new Date().toISOString().slice(0, 16); if (k.used !== now) this.sql.exec("UPDATE keys SET used = ? WHERE id = ?", now, k.id);
+    return k.who;
   }
   limits(who) {
     const n = (q, ...a) => this.sql.exec(`SELECT COUNT(*) AS n FROM runs WHERE day = ? AND state != 'void' ${q}`, day(), ...a).one().n;
@@ -161,12 +180,32 @@ export async function account(req, env) {
   return body.iss === ISSUER && body.aud === config.privyAppId && body.exp > now && typeof body.sub === "string" && body.sub ? body.sub : null;
 }
 
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+const digest = async s => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+const main = env => env.RUNS.get(env.RUNS.idFromName("main"));
+
+export async function keyring(req, env, url) {
+  const [, , , id, more] = url.pathname.split("/"), m = req.method;
+  if (req.headers.get("origin") && req.headers.get("origin") !== url.origin) return answer(403, { message: "This can only be used from the website." });
+  const who = await account(req, env); if (!who) return answer(401, { message: "Please connect your wallet and sign in." });
+  if (!id && m === "GET") return answer(200, await main(env).keys(who));
+  if (!id && m === "POST") {
+    let b; try { b = JSON.parse((await req.text()).slice(0, 2000)); } catch { b = null; }
+    const name = typeof b?.name === "string" ? b.name.trim().slice(0, 40) : ""; if (!name) return answer(400, { message: "Please give the key a name." });
+    const key = "spx_" + hex(crypto.getRandomValues(new Uint8Array(24))), row = await main(env).addKey(who, name, await digest(key), key.slice(-4));
+    return row ? answer(201, { ...row, key }) : answer(409, { message: `You already have ${KEYS} keys. Revoke one first.` });
+  }
+  if (id && !more && m === "DELETE") return await main(env).dropKey(who, id) ? answer(200, { message: "Revoked." }) : answer(404, { message: "No such key." });
+  return answer(404, { message: "Nothing at this address." });
+}
+
 export async function runs(req, env, url) {
   const [, , , id, action, more] = url.pathname.split("/");
   if (req.headers.get("origin") && req.headers.get("origin") !== url.origin) return answer(403, { message: "This can only be used from the website." });
   if (url.pathname === "/api/runs/open") return answer(200, { open: !!env.ANTHROPIC_API_KEY });
-  const who = await account(req, env); if (!who) return answer(401, { message: "Please connect your wallet and sign in." });
-  const store = env.RUNS.get(env.RUNS.idFromName("main")), m = req.method;
+  const store = main(env), m = req.method, sent = (req.headers.get("authorization") || "").replace(/^Bearer /, "");
+  const who = KEY.test(sent) ? await store.owner(await digest(sent)) : await account(req, env);
+  if (!who) return answer(401, { message: sent.startsWith("spx_") ? "This API key is not valid. Make a new one in the console." : "Please connect your wallet and sign in." });
   if (!id && m === "GET") return answer(200, await store.list(who));
   if (!id && m === "POST") {
     const raw = await req.text(); if (raw.length > 12_000) return answer(413, { message: "That task is too long." });

@@ -1,7 +1,7 @@
 // Tests the agent runs with the real Worker, a stand-in for the Claude API and our own signing key in place of Privy's.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -63,6 +63,29 @@ test("refuses bad tasks before anything is spent", async () => {
   for (const r of ["http://github.com/a/b", "https://evil.example/a/b", "https://github.com/a/b --upload-pack=x", "https://github.com/a"]) assert.equal((await call(t, "", "POST", { task, repo: r })).status, 400, r);
   assert.equal(log.length, 0);
 });
+const keys = async (t, path = "", method = "GET", body, headers = {}) => { const r = await fetch(B + "/api/keys" + path, { method, headers: { ...(t ? { authorization: "Bearer " + t } : {}), ...headers }, body: body && JSON.stringify(body) }); return { status: r.status, ...await r.json() }; };
+const program = (file, args, key, input) => new Promise(done => { const p = execFile(file, args, { env: { ...process.env, SPAWNIX_URL: B, SPAWNIX_API_KEY: key ?? "", XDG_CONFIG_HOME: dir, no_proxy: "127.0.0.1" } }, (e, out, err) => done({ code: e ? e.code : 0, out, err })); p.stdin.end(input || ""); });
+const CLI = new URL("../src/public/spawnix.mjs", import.meta.url).pathname, PY = new URL("../src/public/", import.meta.url).pathname;
+
+test("API keys: made once, usable for runs only, and gone when revoked", async () => {
+  const a = await token("keyed"), b = await token("stranger");
+  assert.equal((await keys(null)).status, 401);
+  assert.equal((await keys(a, "", "POST", { name: " " })).status, 400);
+  assert.equal((await keys(a, "", "GET", undefined, { origin: "https://evil.example" })).status, 403);
+  const k = await keys(a, "", "POST", { name: "laptop" });
+  assert.equal(k.status, 201); assert.match(k.key, /^spx_[0-9a-f]{48}$/);
+  const l = await keys(a); assert.equal(l.keys.length, 1); assert.equal(l.keys[0].tail, k.key.slice(-4)); assert.equal(JSON.stringify(l).includes(k.key), false); assert.equal("hash" in l.keys[0], false);
+  assert.equal((await keys(b)).keys.length, 0);
+  assert.equal((await call(k.key)).left, 2);
+  assert.ok((await keys(a)).keys[0].used);
+  assert.equal((await call("spx_" + "0".repeat(48))).status, 401);
+  assert.equal((await keys(k.key)).status, 401, "a key cannot manage keys");
+  assert.equal((await keys(b, "/" + k.id, "DELETE")).status, 404);
+  assert.equal((await keys(a, "/" + k.id, "DELETE")).status, 200);
+  assert.equal((await call(k.key)).status, 401);
+  for (let i = 0; i < 5; i++) assert.equal((await keys(a, "", "POST", { name: "k" + i })).status, 201);
+  assert.equal((await keys(a, "", "POST", { name: "one too many" })).status, 409);
+});
 test("runs a task from start to end, and only its owner sees it", async () => {
   const a = await token("alice"), b = await token("bob"), r = await call(a, "", "POST", { task, repo: repo + ".git" });
   assert.equal(r.status, 201);
@@ -104,4 +127,24 @@ test("stop, the limit of an account and the limit of a day", async () => {
   const last = await call(await token("h"), "", "POST", { task });
   assert.equal(last.status, 429); assert.match(last.message, /All runs of today/);
   assert.equal(log.filter(l => l.path === "/v1/agents" && l.method === "POST").length <= 2, true, "the agent is made once");
+});
+test("the command line and the Python client", async () => {
+  // The tests above used up the runs of the day, so this one reads, fails to start and deletes.
+  const t = await token("alice"), { key } = await keys(t, "", "POST", { name: "cli" });
+  assert.equal((await program("node", [CLI, "ls"])).code, 3);
+  assert.equal((await program("node", [CLI, "ls", "--nope"], key)).code, 2);
+  assert.equal((await program("node", [CLI, "login"], "", "spx_wrong")).code, 3);
+  const login = await program("node", [CLI, "login"], "", key + "\n"); assert.equal(login.code, 0, login.err); assert.match(login.out, /0 of 2 runs left/);
+  const ls = await program("node", [CLI, "ls", "--json"]); assert.equal(ls.code, 0, ls.err);
+  const [run] = JSON.parse(ls.out); assert.equal(run.state, "stopped");
+  assert.match((await program("node", [CLI, "show", run.id])).out, /stopped/);
+  const full = await program("node", [CLI, "run", task]); assert.equal(full.code, 4); assert.match(full.err, /runs/i);
+  const py = await program("python3", ["-c", `import sys; sys.dont_write_bytecode = True; sys.path.insert(0, ${JSON.stringify(PY)})
+from spawnix import Spawnix, SpawnixError
+c = Spawnix(); r = c.list()["runs"][0]; print(c.wait(r["id"])["state"])
+try: c.start("${task}")
+except SpawnixError as e: print(e.status)
+print(c.delete(r["id"])["message"])`], key);
+  assert.equal(py.code, 0, py.err); assert.equal(py.out, "stopped\n429\nDeleted.\n");
+  assert.equal((await program("node", [CLI, "logout"])).code, 0); assert.equal((await program("node", [CLI, "ls"])).code, 3);
 });

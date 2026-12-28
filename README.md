@@ -18,10 +18,13 @@ Spawnix is a sandbox platform for AI agents. You describe a machine and give a c
 
 An agent's result only counts if the machine under it worked. So the machine is checked first, and each failure is reported with its owner.
 
-> **Status: in development.** This repository holds the website, the documentation and the console preview. The sandboxes, the CLI, the SDKs and the API come with the private beta and are not available yet. The sections below describe how they will work.
+> **Open now:** [agent runs](https://spawnix.io/run), the [console](https://spawnix.io/console), the HTTP API, the command line program and the JavaScript and Python clients. See [Use it today](#use-it-today).
+>
+> **Coming soon:** snapshots, forks and sandboxes that you drive yourself. The sections from [How it works](#how-it-works) to [Exit codes and errors](#exit-codes-and-errors) describe how they will work.
 
 ## Contents
 
+- [Use it today](#use-it-today)
 - [What it is for](#what-it-is-for)
 - [How it works](#how-it-works)
 - [Snapshots and forks](#snapshots-and-forks)
@@ -43,6 +46,43 @@ An agent's result only counts if the machine under it worked. So the machine is 
 - [Rebuild the animations](#rebuild-the-animations)
 - [Roadmap](#roadmap)
 - [Questions](#questions)
+
+## Use it today
+
+Give an agent a task. It works in its own Linux sandbox, and you can read every command and its output.
+
+**In the browser.** Open [spawnix.io/run](https://spawnix.io/run), sign in with a wallet and describe a task. You can name a public GitHub repository.
+
+**In the terminal.** Make an API key in the [console](https://spawnix.io/console), then:
+
+```bash
+curl -fsSLO https://spawnix.io/spawnix.mjs
+node spawnix.mjs login
+node spawnix.mjs run "Find out why the date tests fail and fix them" --repo https://github.com/you/repo
+```
+
+The program is one file without dependencies and needs Node.js 20 or newer. The same file is the JavaScript client:
+
+```js
+import { Spawnix } from "./spawnix.mjs";
+
+const client = new Spawnix(); // reads SPAWNIX_API_KEY
+const run = await client.start({ task: "Write a script that prints the first ten primes and run it" });
+const done = await client.wait(run.id, { onStep: s => console.log(s.s) });
+console.log(done.state, done.cost);
+```
+
+For Python 3.9 or newer, download [`spawnix.py`](https://spawnix.io/spawnix.py):
+
+```python
+from spawnix import Spawnix
+
+client = Spawnix()  # reads SPAWNIX_API_KEY
+run = client.start("Write a script that prints the first ten primes and run it")
+print(client.wait(run["id"])["state"])
+```
+
+An account can start two runs a day, and each run stops at $0.50. Runs are free today. The [documentation](https://spawnix.io/docs) has all commands, routes and [limits](https://spawnix.io/docs/limits).
 
 ## What it is for
 
@@ -104,7 +144,7 @@ spawnix snapshot create \
 
 ## Quickstart
 
-Available with the private beta.
+Coming soon. For what works now, see [Use it today](#use-it-today).
 
 **1. Sign in and check the setup**
 
@@ -208,7 +248,7 @@ Add `--idle-pause 5m` to have it happen without asking. The animation shows a Me
 | | Promise | What it means |
 | --- | --- | --- |
 | 01 | Closed to everyone | No sandbox can see, reach or address another, yours or a stranger's |
-| 02 | Tested before it opens | Escape tests and tests between accounts come before the beta takes its first user |
+| 02 | Tested before it opens | Escape tests and tests between accounts come before these sandboxes open |
 | 03 | Network on your terms | Open, off, or a list of domains, with refused connections logged |
 | 04 | Keys kept outside | With `--no-raw`, a bound secret never enters the sandbox |
 | 05 | Clean snapshots | Saving a sandbox that was given a secret needs `--force` |
@@ -467,8 +507,8 @@ The site is plain HTML, CSS and JavaScript with no framework. The build needs on
 | Pricing | Documentation |
 | --- | --- |
 | <img src="docs/media/site-pricing.png" alt="Pricing page with the calculator"> | <img src="docs/media/site-docs.png" alt="Quickstart page of the documentation"> |
-| **How it works** | **Console preview, sample data** |
-| <img src="docs/media/site-product.png" alt="Product page with the six steps"> | <img src="docs/media/site-console.png" alt="Console preview with sample data"> |
+| **How it works** | **Console, example data** |
+| <img src="docs/media/site-product.png" alt="Product page with the six steps"> | <img src="docs/media/site-console.png" alt="Console with one example run"> |
 
 ```bash
 npm install
@@ -483,7 +523,7 @@ This builds the site, serves it on `http://localhost:4173` and builds again when
 | `npm run build` | Writes the static site to `dist/` |
 | `npm run check` | Builds, then checks every internal link, asset and anchor |
 | `npm run preview` | The site and the form server together, as they run on Cloudflare. |
-| `npm test` | Starts the form server locally and tests it |
+| `npm test` | Starts the Worker locally and tests the forms, the runs, the keys and the clients |
 | `npm run deploy` | Builds and deploys to Cloudflare |
 | `npm run media` | Renders the animations of this README, the link picture and the icons |
 
@@ -561,18 +601,17 @@ The last command renders only the scenes you name. Add `--still` for four test f
 
 **Here now**
 
-- [x] Documentation of the interface: commands, routes, SDK calls and error codes
-- [x] Planned prices and calculator
-- [x] Console preview with sample data
+- [x] Agent runs in their own sandbox
+- [x] Console with runs, costs and API keys
+- [x] HTTP API, command line program, JavaScript and Python clients
 
-**Private beta**
+**Coming next**
 
 - [ ] Snapshots and forks
-- [ ] CLI, TypeScript SDK and Python SDK
-- [ ] Caps, quotes and reports
 - [ ] Network lists and bound secrets
+- [ ] Caps, quotes and reports
 
-**After the beta**
+**Later**
 
 - [ ] Measured speeds, dated and with the method
 - [ ] Stable framework adapters
@@ -585,7 +624,7 @@ We do not give dates until we can keep them.
 <details>
 <summary>Can I install it today?</summary>
 
-Not yet. The CLI and SDKs are released with the private beta. Until then, do not install a package that uses the Spawnix name. The release will be announced here and on [@spawnixagent](https://x.com/spawnixagent).
+There is nothing to install. The command line program and the clients are single files on spawnix.io, see [Use it today](#use-it-today). They are not on npm or PyPI, so do not install a package that uses the Spawnix name.
 
 </details>
 

@@ -150,7 +150,7 @@ dialog{background:var(--panel);border:1px solid var(--line2);color:#fff;padding:
 input.i,select.i,textarea.i{width:100%;background:#000;border:1px solid var(--line2);min-height:44px;padding:0 14px;font-size:16px;border-radius:0}textarea.i{padding:12px 14px;min-height:96px;resize:vertical}.i:focus{border-color:var(--acc2);outline:0}.i::placeholder{color:#666}.msg{font-size:13.5px;margin-top:12px;color:var(--fg2)}.msg:empty{display:none}
 /* inner pages */
 .pg{padding:76px 0 120px}.pg h1,.dc h1{font-weight:500;font-size:clamp(36px,3.9vw,56px);line-height:1.05;letter-spacing:-.025em;text-wrap:balance}.lead{font-size:18px;line-height:1.7;color:var(--fg2);max-width:680px;margin-top:22px}.lead b{color:#fff;font-weight:500}
-.beta{border:1px solid var(--line2);border-left:2px solid var(--acc);padding:11px 14px;font-size:13.5px;line-height:1.55;color:var(--fg2);margin-bottom:30px}
+.soon a{text-decoration:underline;color:#fff}.soon{border:1px solid var(--line2);border-left:2px solid var(--acc);padding:11px 14px;font-size:13.5px;line-height:1.55;color:var(--fg2);margin-bottom:30px}
 .nar{width:min(832px,100% - 40px);margin-inline:auto}
 .bs{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;border-block:1px solid var(--line);padding:44px 0;margin:84px 0 0}.bs b{display:block;font:400 44px/1.1 var(--mono);letter-spacing:-.05em}.bs span{font-size:15px}.pg .fine{margin-top:14px}
 .pg h2,.dc h2{font-size:clamp(28px,2.8vw,40px);line-height:1.12;letter-spacing:-.025em}.blk{margin-top:92px}
@@ -203,3 +203,6 @@ code{font:400 .86em var(--mono);background:#151515;border-radius:4px;padding:2px
 @media(max-width:1100px){.hd .nav>.wb{display:inline-flex;min-height:44px}}
 @media(max-width:360px){.hd .logo{font-size:25px}}
 @media(min-width:1101px) and (max-width:1260px){.hd .nav .bt b{display:none}.hd .nav .bt:has(b){padding-right:14px}}
+
+.now{font-size:14.5px;color:var(--fg2);margin:20px auto 0;max-width:640px;text-align:center}.au>div>.solid{margin:22px 0 18px}.ch a{white-space:nowrap}
+[data-in-view][hidden],[data-out-view][hidden],[data-new][hidden]{display:none}.kf{display:flex;gap:10px;margin:20px 0}.kf .i{max-width:320px}.kf .bt{white-space:nowrap}.cm .tb a{color:var(--acc)}.cm .tsk{display:block;max-width:300px;overflow:hidden;text-overflow:ellipsis}.con [data-who]{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

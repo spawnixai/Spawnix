@@ -3,7 +3,7 @@
 //   GET  /inbox       shows the messages, protected with the secret INBOX_PASSWORD
 //   GET  /inbox.csv   the same as a file
 import { DurableObject } from "cloudflare:workers";
-import { Runs, runs } from "./runs.js";
+import { Runs, keyring, runs } from "./runs.js";
 export { Runs };
 
 const FIELDS = {
@@ -47,7 +47,7 @@ async function receive(req, env, url) {
   if (raw.length > MAX_BODY) return json(413, "That message is too long.");
   let body; try { body = JSON.parse(raw); } catch { return json(400, "The form could not be read."); }
   if (!body || typeof body !== "object") return json(400, "The form could not be read.");
-  if (body.form === "invite" || body.form === "login") return json(409, "Accounts open with the private beta. Request access and we will write to you.");
+  if (body.form === "invite" || body.form === "login") return json(409, "Sign in with a wallet on the login page. There are no codes.");
   if (!Object.hasOwn(FIELDS, body.form)) return json(400, "Unknown form.");
   if (body.website) return json(200, "Received. We will reply by email."); // filled in by a bot
 
@@ -58,7 +58,7 @@ async function receive(req, env, url) {
   const box = inbox(env);
   if (!await box.allow("form:" + visitor(req), 8)) return json(429, "Too many messages from here. Please try again in an hour.");
   await box.add(body.form, data);
-  return json(200, body.form === "access" ? "Received. We will email you when the beta opens for you." : "Received. We will reply by email.");
+  return json(200, body.form === "access" ? "Received. We will email you when snapshots and forks open." : "Received. We will reply by email.");
 }
 
 async function equal(a, b) {
@@ -108,6 +108,7 @@ export default {
     if (to) return new Response(null, { status: 308, headers: { location: to } });
     if (url.pathname === "/api/forms") return receive(req, env, url).catch(e => { console.error(e); return json(500, "Something went wrong on our side. Please try again."); });
     if (url.pathname === "/api/runs" || url.pathname.startsWith("/api/runs/")) return runs(req, env, url).catch(e => { console.error(e); return json(500, "Something went wrong on our side. Please try again."); });
+    if (url.pathname === "/api/keys" || url.pathname.startsWith("/api/keys/")) return keyring(req, env, url).catch(e => { console.error(e); return json(500, "Something went wrong on our side. Please try again."); });
     if (url.pathname === "/inbox" || url.pathname === "/inbox.csv") return read(req, env, url);
     return env.ASSETS.fetch(req);
   },
