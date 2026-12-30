@@ -30,8 +30,6 @@ window.FA = (() => {
     document.addEventListener("click", e => {
       if (!e.target.closest(".hd,.mob") || e.target.closest(".menu a,.mob a")) close();
       if (e.target.closest("[data-access]")) { e.preventDefault(); $("#access").showModal(); }
-      const ca = e.target.closest("[data-ca]");
-      if (ca) navigator.clipboard.writeText(ca.dataset.ca).then(() => { ca.textContent = "Copied"; setTimeout(() => { ca.textContent = "Copy CA"; }, 1600); }, () => { ca.textContent = "Select the address"; });
       const c = e.target.closest("[data-copy]");
       if (c) { const t = c.closest(".cd,.pb").querySelector("pre,p").innerText, was = c.textContent; navigator.clipboard.writeText(t).then(() => c.textContent = "Copied", () => c.textContent = "Select and copy").then(() => setTimeout(() => c.textContent = was, 1600)); }
     });
